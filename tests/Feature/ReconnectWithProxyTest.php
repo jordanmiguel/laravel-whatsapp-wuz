@@ -29,6 +29,15 @@ it('keeps webhook deliveries off the proxy it sets', function () {
     Http::assertSent(fn ($r) => str_contains($r->url(), '/session/proxy') && $r['webhook_use_proxy'] === false);
 });
 
+it('sends webhook deliveries through the proxy it sets when the app asks for it', function () {
+    config()->set('wuz.proxy.webhooks_through_proxy', true);
+    Http::fake(['*' => Http::response(['data' => []], 200)]);
+
+    (new WuzService(apiUrl: 'http://wuz.test', userToken: 'tok'))->reconnectWithProxy('http://u:p@geo.iproyal.com:12321');
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/session/proxy') && $r['webhook_use_proxy'] === true);
+});
+
 $failProxyFake = fn () => Http::fake(fn ($request) => str_contains($request->url(), '/session/proxy')
     ? Http::response(['error' => 'boom'], 500)
     : Http::response(['data' => []], 200));

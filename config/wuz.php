@@ -8,6 +8,12 @@ return [
     'webhook' => [
         'path' => 'api/wuz/webhook/{token}',
         'middleware' => [],
+
+        // Events each device subscribes to in WuzAPI. null: only the ones the package handles,
+        // logs or dispatches (WuzEventType::subscription()). Otherwise an exact list of WuzAPI
+        // event names or WuzEventType cases; ['All'] for everything. An exact list must keep
+        // Message, Connected, Disconnected and LoggedOut for the package to track devices.
+        'events' => null,
     ],
 
     'logging' => [
@@ -43,5 +49,10 @@ return [
         // (no proxy) instead of staying disconnected. Off by default because a direct
         // connect exposes the server IP and can get the WhatsApp account banned.
         'connect_directly_on_failure' => env('WUZ_PROXY_CONNECT_DIRECTLY_ON_FAILURE', false),
+
+        // The device proxy exists to give WhatsApp a residential IP. Webhooks travel from WuzAPI
+        // to this app, so WhatsApp never sees them, and WuzAPI routes them through the proxy by
+        // default, which a metered proxy bills. Turn on only when WuzAPI cannot reach the app directly.
+        'webhooks_through_proxy' => env('WUZ_PROXY_WEBHOOKS_THROUGH_PROXY', false),
     ],
 ];

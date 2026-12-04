@@ -127,4 +127,16 @@ describe('subscription', function () {
 
         expect(WuzEventType::subscription())->toBe(['All']);
     });
+
+    it('asks for exactly the events the app configures', function () {
+        config()->set('wuz.webhook.events', [WuzEventType::MESSAGE, 'ReadReceipt']);
+
+        expect(WuzEventType::subscription())->toBe(['Message', 'ReadReceipt']);
+    });
+
+    it('asks for everything when the app configures All', function () {
+        config()->set('wuz.webhook.events', ['All']);
+
+        expect(WuzEventType::subscription())->toBe(['All']);
+    });
 });

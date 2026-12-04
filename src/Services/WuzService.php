@@ -34,11 +34,6 @@ class WuzService
         return $this->request('get', '/admin/users');
     }
 
-    /**
-     * The proxy exists to give WhatsApp a residential IP. Webhooks only travel from WuzAPI to this
-     * app, so WhatsApp never sees them, yet WuzAPI routes them through the proxy by default and the
-     * metered proxy bills every byte. Hence `webhookUseProxy: false` here and in setSessionProxy.
-     */
     public function addUser(string $name, string $token, string $webhookUrl, bool $history = false, ?string $proxyUrl = null): array
     {
         $payload = [
@@ -50,7 +45,7 @@ class WuzService
         ];
 
         if ($proxyUrl !== null && trim($proxyUrl) !== '') {
-            $payload['proxyConfig'] = ['enabled' => true, 'proxyURL' => $proxyUrl, 'webhookUseProxy' => false];
+            $payload['proxyConfig'] = ['enabled' => true, 'proxyURL' => $proxyUrl, 'webhookUseProxy' => self::webhooksThroughProxy()];
         }
 
         return $this->request('post', '/admin/users', $payload);
@@ -100,7 +95,7 @@ class WuzService
         // Posts the proxy config only; the caller must disconnect first, since WuzAPI
         // rejects proxy changes on a connected session (see reconnectWithProxy). Body is
         // snake_case (enable/proxy_url), unlike addUser's camelCase proxyConfig.proxyURL.
-        return $this->request('post', '/session/proxy', ['enable' => true, 'proxy_url' => $proxyUrl, 'webhook_use_proxy' => false]);
+        return $this->request('post', '/session/proxy', ['enable' => true, 'proxy_url' => $proxyUrl, 'webhook_use_proxy' => self::webhooksThroughProxy()]);
     }
 
     public function reconnectWithProxy(string $proxyUrl): array
@@ -239,6 +234,11 @@ class WuzService
             'FileSHA256' => $fileSHA256,
             'FileLength' => $fileLength,
         ]);
+    }
+
+    private static function webhooksThroughProxy(): bool
+    {
+        return (bool) config('wuz.proxy.webhooks_through_proxy', false);
     }
 
     private function request(string $method, string $url, array $data = []): array

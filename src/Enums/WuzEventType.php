@@ -135,16 +135,16 @@ enum WuzEventType: string
     }
 
     /**
-     * The events to ask WuzAPI for: the ones HandleWebhookCallbackAction acts on whatever the
-     * config says, plus the ones the consumer logs or dispatches. Anything else would cross the
-     * network only to be dropped here. A '*' in either list asks for everything. Types WuzAPI does
-     * not know are left out, since its admin API rejects a user subscribed to one.
+     * The events to ask WuzAPI for. `wuz.webhook.events` wins when set. Otherwise: the ones
+     * HandleWebhookCallbackAction acts on, plus the ones the consumer logs or dispatches; anything
+     * else would cross the network only to be dropped here. A '*' or 'All' asks for everything.
+     * Types WuzAPI does not know are left out, since its admin API rejects a user subscribed to one.
      *
      * @return list<string>
      */
     public static function subscription(): array
     {
-        $wanted = [
+        $wanted = config('wuz.webhook.events') ?? [
             self::MESSAGE,
             self::CONNECTED,
             self::DISCONNECTED,
@@ -153,14 +153,16 @@ enum WuzEventType: string
             ...self::normalizeAllowed(config('wuz.webhook_event.event_types'), self::defaultDispatchTypes()),
         ];
 
-        if (in_array('*', $wanted, true)) {
-            return [WuzEventSubscription::ALL->value];
-        }
-
         $values = [];
 
-        foreach ($wanted as $entry) {
-            $type = $entry instanceof self ? $entry : self::tryFrom($entry);
+        foreach (is_array($wanted) ? $wanted : [$wanted] as $entry) {
+            $value = $entry instanceof \BackedEnum ? (string) $entry->value : (string) $entry;
+
+            if ($value === '*' || $value === WuzEventSubscription::ALL->value) {
+                return [WuzEventSubscription::ALL->value];
+            }
+
+            $type = self::tryFrom($value);
 
             if ($type !== null && $type !== self::UNKNOWN) {
                 $values[$type->value] = true;
