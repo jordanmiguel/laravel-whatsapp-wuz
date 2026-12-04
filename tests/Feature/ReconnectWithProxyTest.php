@@ -20,6 +20,15 @@ it('reconnects with proxy in the order disconnect, set-proxy, connect', function
         ->and($proxyReq['proxy_url'])->toBe('http://u:p@geo.iproyal.com:12321');
 });
 
+it('keeps webhook deliveries off the proxy it sets', function () {
+    Http::fake(['*' => Http::response(['data' => []], 200)]);
+    $svc = new WuzService(apiUrl: 'http://wuz.test', userToken: 'tok');
+
+    $svc->reconnectWithProxy('http://u:p@geo.iproyal.com:12321');
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/session/proxy') && $r['webhook_use_proxy'] === false);
+});
+
 $failProxyFake = fn () => Http::fake(fn ($request) => str_contains($request->url(), '/session/proxy')
     ? Http::response(['error' => 'boom'], 500)
     : Http::response(['data' => []], 200));

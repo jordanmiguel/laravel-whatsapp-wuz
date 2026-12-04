@@ -307,6 +307,12 @@ Incoming WhatsApp events are received at `POST /api/wuz/webhook/{token}` (config
 
 Logging and `WebhookReceived` dispatch are gated independently — both default sets are conservative but distinct (notably, `MESSAGE` dispatches by default but is **not** logged by default). See the "Configuration — Selective Logging and Event-Driven Messages" section above.
 
+### What WuzAPI is asked to send
+
+Each device subscribes only to `WuzEventType::subscription()`: the events the package handles (Message, Connected, Disconnected, LoggedOut), plus whatever `wuz.logging.event_types` and `wuz.webhook_event.event_types` allow. Read receipts, presence, history syncs and the rest never leave WuzAPI. A `'*'` in either list subscribes to `All`. Devices registered with another set are re-subscribed the next time their status is read (`GetDeviceStatusAction`).
+
+Webhooks are also kept off the device proxy (`webhookUseProxy: false` on registration and on `reconnectWithProxy`). The proxy is there to give WhatsApp a residential IP; webhooks only travel from WuzAPI to your app, and routing them through a metered proxy costs money for nothing. Devices registered before 1.1.6 keep WuzAPI's default (`true`) until their proxy is set again; to switch them all at once, run `UPDATE users SET webhook_use_proxy = false;` on the WuzAPI database and restart WuzAPI.
+
 ### Listening to Events
 
 Register listeners in your `EventServiceProvider` or use Laravel's event discovery:

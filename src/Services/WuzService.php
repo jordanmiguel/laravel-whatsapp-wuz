@@ -5,7 +5,7 @@ namespace JordanMiguel\Wuz\Services;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use JordanMiguel\Wuz\Enums\WuzEventSubscription;
+use JordanMiguel\Wuz\Enums\WuzEventType;
 use JordanMiguel\Wuz\Exceptions\WuzApiException;
 
 class WuzService
@@ -34,18 +34,23 @@ class WuzService
         return $this->request('get', '/admin/users');
     }
 
+    /**
+     * The proxy exists to give WhatsApp a residential IP. Webhooks only travel from WuzAPI to this
+     * app, so WhatsApp never sees them, yet WuzAPI routes them through the proxy by default and the
+     * metered proxy bills every byte. Hence `webhookUseProxy: false` here and in setSessionProxy.
+     */
     public function addUser(string $name, string $token, string $webhookUrl, bool $history = false, ?string $proxyUrl = null): array
     {
         $payload = [
             'name' => $name,
             'token' => $token,
-            'events' => WuzEventSubscription::ALL->value,
+            'events' => implode(',', WuzEventType::subscription()),
             'webhook' => $webhookUrl,
             'history' => $history ? 1 : 0,
         ];
 
         if ($proxyUrl !== null && trim($proxyUrl) !== '') {
-            $payload['proxyConfig'] = ['enabled' => true, 'proxyURL' => $proxyUrl];
+            $payload['proxyConfig'] = ['enabled' => true, 'proxyURL' => $proxyUrl, 'webhookUseProxy' => false];
         }
 
         return $this->request('post', '/admin/users', $payload);
@@ -95,7 +100,7 @@ class WuzService
         // Posts the proxy config only; the caller must disconnect first, since WuzAPI
         // rejects proxy changes on a connected session (see reconnectWithProxy). Body is
         // snake_case (enable/proxy_url), unlike addUser's camelCase proxyConfig.proxyURL.
-        return $this->request('post', '/session/proxy', ['enable' => true, 'proxy_url' => $proxyUrl]);
+        return $this->request('post', '/session/proxy', ['enable' => true, 'proxy_url' => $proxyUrl, 'webhook_use_proxy' => false]);
     }
 
     public function reconnectWithProxy(string $proxyUrl): array
@@ -216,7 +221,7 @@ class WuzService
     {
         return $this->request('put', '/webhook', [
             'webhook' => $webhookUrl,
-            'events' => [WuzEventSubscription::ALL->value],
+            'events' => WuzEventType::subscription(),
             'Active' => true,
         ]);
     }

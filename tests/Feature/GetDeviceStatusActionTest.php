@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use JordanMiguel\Wuz\Actions\GetDeviceStatusAction;
 use JordanMiguel\Wuz\Data\DeviceStatusData;
+use JordanMiguel\Wuz\Enums\WuzEventType;
 use JordanMiguel\Wuz\Events\DeviceConnected;
 use JordanMiguel\Wuz\Models\WuzDevice;
 use JordanMiguel\Wuz\Tests\Fixtures\TestOwner;
@@ -120,7 +121,7 @@ describe('webhook subscription', function () {
     it('leaves a correct subscription alone instead of rewriting it on every poll', function () {
         $device = WuzDevice::factory()->for(TestOwner::create(['name' => 'Test']), 'owner')->create();
         Http::fake([
-            '*/session/status' => Http::response(statusWithSubscription($device, expectedWebhook($device), 'All'), 200),
+            '*/session/status' => Http::response(statusWithSubscription($device, expectedWebhook($device), implode(',', WuzEventType::subscription())), 200),
             '*/webhook' => Http::response(['success' => true], 200), // faked so a rewrite would be recorded, not swallowed
         ]);
 
@@ -142,9 +143,23 @@ describe('webhook subscription', function () {
             && str_contains($request->url(), '/webhook')
             && $request['webhook'] === expectedWebhook($device));
     })->with([
-        'another url' => ['https://old.example.test/api/wuz/webhook/stale', 'All'],
-        'no url' => ['', 'All'],
+        'another url' => ['https://old.example.test/api/wuz/webhook/stale', fn () => implode(',', WuzEventType::subscription())],
+        'no url' => ['', fn () => implode(',', WuzEventType::subscription())],
         'narrower events' => [null, 'Message,ReadReceipt'],
         'a WuzAPI that does not report the subscription' => [null, null],
     ]);
+
+    it('narrows a device still subscribed to every event', function () {
+        $device = WuzDevice::factory()->for(TestOwner::create(['name' => 'Test']), 'owner')->create();
+        Http::fake([
+            '*/session/status' => Http::response(statusWithSubscription($device, expectedWebhook($device), 'All'), 200),
+            '*/webhook' => Http::response(['success' => true], 200),
+        ]);
+
+        app(GetDeviceStatusAction::class)->handle($device);
+
+        Http::assertSent(fn ($request) => $request->method() === 'PUT'
+            && str_contains($request->url(), '/webhook')
+            && $request['events'] === WuzEventType::subscription());
+    });
 });
