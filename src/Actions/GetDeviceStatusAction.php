@@ -3,7 +3,7 @@
 namespace JordanMiguel\Wuz\Actions;
 
 use JordanMiguel\Wuz\Data\DeviceStatusData;
-use JordanMiguel\Wuz\Enums\WuzEventSubscription;
+use JordanMiguel\Wuz\Enums\WuzEventType;
 use JordanMiguel\Wuz\Events\DeviceConnected;
 use JordanMiguel\Wuz\Models\WuzDevice;
 use JordanMiguel\Wuz\Services\WuzService;
@@ -84,16 +84,20 @@ class GetDeviceStatusAction
 
     /**
      * The status already reports the subscription, so a correct one is left alone: rewriting it
-     * on every poll was a PUT per status call. A WuzAPI that does not report it gets re-armed.
+     * on every poll was a PUT per status call. A WuzAPI that does not report it gets re-armed, and
+     * so does one whose event set differs from the package's — this is how devices registered
+     * with an older subscription are brought in line.
      *
      * @param  array<string, mixed>  $status
      */
     private function subscribed(array $status, string $webhookUrl): bool
     {
         $events = array_map('trim', explode(',', (string) ($status['events'] ?? '')));
+        $expected = WuzEventType::subscription();
+        sort($events);
+        sort($expected);
 
-        return ($status['webhook'] ?? null) === $webhookUrl
-            && in_array(WuzEventSubscription::ALL->value, $events, true);
+        return ($status['webhook'] ?? null) === $webhookUrl && $events === $expected;
     }
 
     private function qrCode(WuzService $wuz): ?string

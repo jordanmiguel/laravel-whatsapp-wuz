@@ -134,10 +134,48 @@ enum WuzEventType: string
         ];
     }
 
+    /**
+     * The events to ask WuzAPI for. `wuz.webhook.events` wins when set. Otherwise: the ones
+     * HandleWebhookCallbackAction acts on, plus the ones the consumer logs or dispatches; anything
+     * else would cross the network only to be dropped here. A '*' or 'All' asks for everything.
+     * Types WuzAPI does not know are left out, since its admin API rejects a user subscribed to one.
+     *
+     * @return list<string>
+     */
+    public static function subscription(): array
+    {
+        $wanted = config('wuz.webhook.events') ?? [
+            self::MESSAGE,
+            self::CONNECTED,
+            self::DISCONNECTED,
+            self::LOGGED_OUT,
+            ...self::normalizeAllowed(config('wuz.logging.event_types'), self::defaultLoggingTypes()),
+            ...self::normalizeAllowed(config('wuz.webhook_event.event_types'), self::defaultDispatchTypes()),
+        ];
+
+        $values = [];
+
+        foreach (is_array($wanted) ? $wanted : [$wanted] as $entry) {
+            $value = $entry instanceof \BackedEnum ? (string) $entry->value : (string) $entry;
+
+            if ($value === '*' || $value === WuzEventSubscription::ALL->value) {
+                return [WuzEventSubscription::ALL->value];
+            }
+
+            $type = self::tryFrom($value);
+
+            if ($type !== null && $type !== self::UNKNOWN) {
+                $values[$type->value] = true;
+            }
+        }
+
+        return array_keys($values);
+    }
+
     public function shouldLog(?string $rawType = null): bool
     {
         return $this->isAllowedBy(
-            $this->normalizeAllowed(config('wuz.logging.event_types'), self::defaultLoggingTypes()),
+            self::normalizeAllowed(config('wuz.logging.event_types'), self::defaultLoggingTypes()),
             $rawType,
         );
     }
@@ -145,7 +183,7 @@ enum WuzEventType: string
     public function shouldDispatch(?string $rawType = null): bool
     {
         return $this->isAllowedBy(
-            $this->normalizeAllowed(config('wuz.webhook_event.event_types'), self::defaultDispatchTypes()),
+            self::normalizeAllowed(config('wuz.webhook_event.event_types'), self::defaultDispatchTypes()),
             $rawType,
         );
     }
@@ -159,7 +197,7 @@ enum WuzEventType: string
      * @param  array<int, self>  $defaults
      * @return array<int, self|string>
      */
-    private function normalizeAllowed(self|string|array|null $allowed, array $defaults): array
+    private static function normalizeAllowed(self|string|array|null $allowed, array $defaults): array
     {
         if ($allowed === null) {
             return $defaults;

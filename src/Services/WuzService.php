@@ -5,7 +5,7 @@ namespace JordanMiguel\Wuz\Services;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use JordanMiguel\Wuz\Enums\WuzEventSubscription;
+use JordanMiguel\Wuz\Enums\WuzEventType;
 use JordanMiguel\Wuz\Exceptions\WuzApiException;
 
 class WuzService
@@ -39,13 +39,13 @@ class WuzService
         $payload = [
             'name' => $name,
             'token' => $token,
-            'events' => WuzEventSubscription::ALL->value,
+            'events' => implode(',', WuzEventType::subscription()),
             'webhook' => $webhookUrl,
             'history' => $history ? 1 : 0,
         ];
 
         if ($proxyUrl !== null && trim($proxyUrl) !== '') {
-            $payload['proxyConfig'] = ['enabled' => true, 'proxyURL' => $proxyUrl];
+            $payload['proxyConfig'] = ['enabled' => true, 'proxyURL' => $proxyUrl, 'webhookUseProxy' => self::webhooksThroughProxy()];
         }
 
         return $this->request('post', '/admin/users', $payload);
@@ -95,7 +95,7 @@ class WuzService
         // Posts the proxy config only; the caller must disconnect first, since WuzAPI
         // rejects proxy changes on a connected session (see reconnectWithProxy). Body is
         // snake_case (enable/proxy_url), unlike addUser's camelCase proxyConfig.proxyURL.
-        return $this->request('post', '/session/proxy', ['enable' => true, 'proxy_url' => $proxyUrl]);
+        return $this->request('post', '/session/proxy', ['enable' => true, 'proxy_url' => $proxyUrl, 'webhook_use_proxy' => self::webhooksThroughProxy()]);
     }
 
     public function reconnectWithProxy(string $proxyUrl): array
@@ -216,7 +216,7 @@ class WuzService
     {
         return $this->request('put', '/webhook', [
             'webhook' => $webhookUrl,
-            'events' => [WuzEventSubscription::ALL->value],
+            'events' => WuzEventType::subscription(),
             'Active' => true,
         ]);
     }
@@ -234,6 +234,11 @@ class WuzService
             'FileSHA256' => $fileSHA256,
             'FileLength' => $fileLength,
         ]);
+    }
+
+    private static function webhooksThroughProxy(): bool
+    {
+        return (bool) config('wuz.proxy.webhooks_through_proxy', false);
     }
 
     private function request(string $method, string $url, array $data = []): array

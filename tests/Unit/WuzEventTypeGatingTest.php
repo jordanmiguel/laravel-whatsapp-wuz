@@ -103,3 +103,40 @@ it('accepts a scalar string as the config value', function () {
     expect(WuzEventType::CONNECTED->shouldDispatch())->toBeTrue();
     expect(WuzEventType::DISCONNECTED->shouldDispatch())->toBeFalse();
 });
+
+describe('subscription', function () {
+    it('asks WuzAPI only for the events the package acts on, logs or dispatches', function () {
+        expect(WuzEventType::subscription())->toEqualCanonicalizing([
+            'Message', 'Connected', 'Disconnected', 'LoggedOut',
+            'PairSuccess', 'PairError', 'QR', 'QRTimeout',
+            'ConnectFailure', 'StreamError', 'TemporaryBan', 'ClientOutdated',
+        ]);
+    });
+
+    it('adds what the consumer configures and keeps what the package acts on', function () {
+        config()->set('wuz.logging.event_types', []);
+        config()->set('wuz.webhook_event.event_types', ['ReadReceipt']);
+
+        expect(WuzEventType::subscription())->toEqualCanonicalizing([
+            'Message', 'Connected', 'Disconnected', 'LoggedOut', 'ReadReceipt',
+        ]);
+    });
+
+    it('asks for everything when the consumer logs or dispatches everything', function () {
+        config()->set('wuz.logging.event_types', '*');
+
+        expect(WuzEventType::subscription())->toBe(['All']);
+    });
+
+    it('asks for exactly the events the app configures', function () {
+        config()->set('wuz.webhook.events', [WuzEventType::MESSAGE, 'ReadReceipt']);
+
+        expect(WuzEventType::subscription())->toBe(['Message', 'ReadReceipt']);
+    });
+
+    it('asks for everything when the app configures All', function () {
+        config()->set('wuz.webhook.events', ['All']);
+
+        expect(WuzEventType::subscription())->toBe(['All']);
+    });
+});

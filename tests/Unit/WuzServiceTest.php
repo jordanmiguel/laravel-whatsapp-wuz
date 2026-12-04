@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Http;
+use JordanMiguel\Wuz\Enums\WuzEventType;
 use JordanMiguel\Wuz\Exceptions\WuzApiException;
 use JordanMiguel\Wuz\Services\WuzService;
 
@@ -135,6 +136,18 @@ it('sets webhook events', function () {
     $result = $service->setWebhookEvents('http://example.com/webhook');
 
     expect($result['success'])->toBeTrue();
+    Http::assertSent(fn ($request) => $request['events'] === WuzEventType::subscription());
+});
+
+it('registers a user subscribed only to the events the package consumes', function () {
+    Http::fake([
+        '*/admin/users' => Http::response(['data' => ['id' => 42]], 200),
+    ]);
+
+    (new WuzService(apiUrl: 'http://wuz.test', adminToken: 'admin-token'))
+        ->addUser('Test Device', 'test-token', 'http://example.com/webhook');
+
+    Http::assertSent(fn ($request) => $request['events'] === implode(',', WuzEventType::subscription()));
 });
 
 it('throws WuzApiException on failure', function () {

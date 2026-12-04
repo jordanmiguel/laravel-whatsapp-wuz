@@ -65,6 +65,7 @@ WUZ_DEBUG_TO=
 | `WUZ_DEFAULT_COUNTRY_CODE` | Default country code for phone number normalization |
 | `WUZ_DEBUG` | Enable debug mode — redirects or skips all outgoing messages |
 | `WUZ_DEBUG_TO` | Phone number to redirect all messages to (leave empty to log-only) |
+| `WUZ_PROXY_WEBHOOKS_THROUGH_PROXY` | Send webhooks through the device proxy (default `false`, see [What WuzAPI is asked to send](#what-wuzapi-is-asked-to-send)) |
 
 See `config/wuz.php` for additional options like custom table names, webhook path, and middleware.
 
@@ -306,6 +307,12 @@ Incoming WhatsApp events are received at `POST /api/wuz/webhook/{token}` (config
 | **LoggedOut** | Clears the device's JID and marks as disconnected | `DeviceDisconnected` |
 
 Logging and `WebhookReceived` dispatch are gated independently — both default sets are conservative but distinct (notably, `MESSAGE` dispatches by default but is **not** logged by default). See the "Configuration — Selective Logging and Event-Driven Messages" section above.
+
+### What WuzAPI is asked to send
+
+By default each device subscribes only to `WuzEventType::subscription()`: the events the package handles (Message, Connected, Disconnected, LoggedOut), plus whatever `wuz.logging.event_types` and `wuz.webhook_event.event_types` allow. Read receipts, presence, history syncs and the rest never leave WuzAPI. A `'*'` in either list subscribes to `All`. To choose the list yourself, set `wuz.webhook.events` (`['All']` for everything); keep the four handled events in it or the package stops tracking devices. Devices registered with another set are re-subscribed the next time their status is read (`GetDeviceStatusAction`).
+
+Webhooks are also kept off the device proxy by default (`webhookUseProxy: false` on registration and on `reconnectWithProxy`). The proxy is there to give WhatsApp a residential IP; webhooks only travel from WuzAPI to your app, and routing them through a metered proxy costs money for nothing. Set `WUZ_PROXY_WEBHOOKS_THROUGH_PROXY=true` if WuzAPI can only reach your app through the proxy. Devices registered before 1.2.0 keep WuzAPI's default (`true`) until their proxy is set again; to switch them all at once, run `UPDATE users SET webhook_use_proxy = false;` on the WuzAPI database and restart WuzAPI.
 
 ### Listening to Events
 
