@@ -35,8 +35,8 @@ it('dispatches MessageReceived with parsed text fields for MESSAGE webhooks', fu
     $payload = [
         'type' => 'Message',
         'Info' => [
-            'RemoteJid' => '5511@s.whatsapp.net',
-            'Sender' => ['User' => '5511999999999'],
+            'Chat' => '5511999999999@s.whatsapp.net',
+            'Sender' => '5511999999999@s.whatsapp.net',
         ],
         'Message' => [
             'conversation' => 'Hello from WhatsApp!',
@@ -48,8 +48,8 @@ it('dispatches MessageReceived with parsed text fields for MESSAGE webhooks', fu
     Event::assertDispatched(MessageReceived::class, function (MessageReceived $event) use ($device) {
         return $event->device->id === $device->id
             && $event->type === 'text'
-            && $event->chatJid === '5511@s.whatsapp.net'
-            && $event->senderJid === '5511999999999'
+            && $event->chatJid === '5511999999999@s.whatsapp.net'
+            && $event->senderJid === '5511999999999@s.whatsapp.net'
             && $event->content === 'Hello from WhatsApp!';
     });
 });
@@ -100,7 +100,7 @@ it('handles extended text messages', function () {
 
     $payload = [
         'type' => 'Message',
-        'Info' => ['RemoteJid' => 'jid', 'Sender' => ['User' => 'sender']],
+        'Info' => ['Chat' => '5511999999999@s.whatsapp.net', 'Sender' => '5511999999999@s.whatsapp.net'],
         'Message' => [
             'extendedTextMessage' => ['text' => 'Extended text with link'],
         ],
@@ -157,8 +157,8 @@ it('unwraps the envelope and exposes nested event keys to MessageReceived', func
         'jsonData' => json_encode([
             'event' => [
                 'Info' => [
-                    'RemoteJid' => '5511@s.whatsapp.net',
-                    'Sender' => ['User' => '5511999999999'],
+                    'Chat' => '5511999999999@s.whatsapp.net',
+                    'Sender' => '5511999999999@s.whatsapp.net',
                 ],
                 'Message' => ['conversation' => 'Hello via envelope'],
             ],
@@ -170,8 +170,8 @@ it('unwraps the envelope and exposes nested event keys to MessageReceived', func
     app(HandleWebhookCallbackAction::class)->handle('env-msg', $envelope);
 
     Event::assertDispatched(MessageReceived::class, fn (MessageReceived $e) =>
-        $e->chatJid === '5511@s.whatsapp.net'
-            && $e->senderJid === '5511999999999'
+        $e->chatJid === '5511999999999@s.whatsapp.net'
+            && $e->senderJid === '5511999999999@s.whatsapp.net'
             && $e->content === 'Hello via envelope'
     );
 });

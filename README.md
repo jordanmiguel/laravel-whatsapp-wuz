@@ -327,14 +327,17 @@ class HandleIncomingMessage
     {
         $device    = $event->device;
         $type      = $event->type;       // 'text' | 'image' | 'video' | 'document'
-        $chatJid   = $event->chatJid;
-        $senderJid = $event->senderJid;
+        $senderJid = $event->senderJid;  // the phone number JID when WhatsApp gives one, else the LID
+        $chatJid   = $event->chatJid;    // the group in a group chat, else the same as the sender
+        $isGroup   = $event->isGroup;    // true for groups, broadcast lists and status updates
         $content   = $event->content;    // body text or media caption / filename
         $payload   = $event->payload;    // raw WUZ webhook payload
         // Process incoming message...
     }
 }
 ```
+
+`MessageReceived` never fires for messages the device itself sent (`IsFromMe`): WhatsApp echoes those too, including what the owner types on the phone. They still reach `WebhookReceived`.
 
 ## Multi-Device Management
 

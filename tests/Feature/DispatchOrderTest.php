@@ -52,7 +52,7 @@ it('does not propagate MessageReceived listener exceptions and still inserts the
 
     app(HandleWebhookCallbackAction::class)->handle('t', [
         'type' => 'Message',
-        'Info' => ['RemoteJid' => 'x@s.whatsapp.net'],
+        'Info' => ['Chat' => 'x@s.whatsapp.net'],
         'Message' => ['conversation' => 'hi'],
     ]);
 
