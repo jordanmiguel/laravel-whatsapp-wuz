@@ -53,22 +53,59 @@ class HandleWebhookCallbackAction
         }
     }
 
+    /**
+     * `Info` is whatsmeow's MessageInfo, where every JID is serialized as text ("5511…@s.whatsapp.net").
+     */
     private function handleMessage(WuzDevice $device, array $payload): void
     {
         $info = $payload['Info'] ?? [];
-        $message = $payload['Message'] ?? [];
 
-        $chatJid = $info['RemoteJid'] ?? null;
-
-        if (! is_string($chatJid) || $chatJid === '') {
+        // WhatsApp echoes what the owner types on the phone, and what this session sends, as Message events.
+        if (($info['IsFromMe'] ?? false) === true) {
             return;
         }
 
-        $senderJid = $info['Sender']['User'] ?? null;
-        [$type, $content] = $this->parseMessage($message);
+        $chatJid = $this->jid($info['Chat'] ?? null);
 
-        $event = new MessageReceived($device, $type, $chatJid, $senderJid, $content, $payload);
+        if ($chatJid === null) {
+            return;
+        }
+
+        $isGroup = ($info['IsGroup'] ?? false) === true;
+        $senderJid = $this->senderJid($info);
+
+        // In a direct chat the chat is the sender, so both carry the same address.
+        if (! $isGroup && $senderJid !== null) {
+            $chatJid = $senderJid;
+        }
+
+        [$type, $content] = $this->parseMessage($payload['Message'] ?? []);
+
+        $event = new MessageReceived($device, $type, $chatJid, $senderJid, $content, $payload, $isGroup);
         $this->safely(fn () => event($event));
+    }
+
+    /**
+     * WhatsApp may address the sender by LID, an opaque id; `SenderAlt` then carries the phone number.
+     *
+     * @param  array<string, mixed>  $info
+     */
+    private function senderJid(array $info): ?string
+    {
+        $sender = $this->jid($info['Sender'] ?? null);
+        $alternative = $this->jid($info['SenderAlt'] ?? null);
+
+        return $alternative !== null && str_ends_with($alternative, '@s.whatsapp.net') ? $alternative : $sender;
+    }
+
+    /** The JID without its agent and device parts ("5511….0:12@server" → "5511…@server"). */
+    private function jid(mixed $jid): ?string
+    {
+        if (! is_string($jid) || $jid === '') {
+            return null;
+        }
+
+        return preg_replace('/^(\d+)(?:\.\d+)?(?::\d+)?@/', '$1@', $jid);
     }
 
     private function handleConnected(WuzDevice $device): void

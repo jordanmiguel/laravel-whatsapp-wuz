@@ -12,13 +12,24 @@ beforeEach(function () {
     Event::fake();
 });
 
-function messagePayload(array $message): array
+/**
+ * whatsmeow's MessageInfo as WuzAPI forwards it: every JID is plain text.
+ *
+ * @param  array<string, mixed>  $info
+ */
+function messagePayload(array $message, array $info = []): array
 {
     return [
         'type' => 'Message',
         'Info' => [
-            'RemoteJid' => '5511@s.whatsapp.net',
-            'Sender' => ['User' => '5511999999999'],
+            'Chat' => '5511999999999@s.whatsapp.net',
+            'Sender' => '5511999999999@s.whatsapp.net',
+            'IsFromMe' => false,
+            'IsGroup' => false,
+            'AddressingMode' => 'pn',
+            'SenderAlt' => '',
+            'RecipientAlt' => '',
+            ...$info,
         ],
         'Message' => $message,
     ];
@@ -36,8 +47,9 @@ it('dispatches MessageReceived with parsed text fields', function () {
     Event::assertDispatched(MessageReceived::class, function (MessageReceived $event) use ($device) {
         return $event->device->id === $device->id
             && $event->type === 'text'
-            && $event->chatJid === '5511@s.whatsapp.net'
-            && $event->senderJid === '5511999999999'
+            && $event->chatJid === '5511999999999@s.whatsapp.net'
+            && $event->senderJid === '5511999999999@s.whatsapp.net'
+            && $event->isGroup === false
             && $event->content === 'Hello!'
             && is_array($event->payload);
     });
@@ -99,17 +111,76 @@ it('parses documentMessage with filename', function () {
     );
 });
 
-it('does not dispatch MessageReceived when RemoteJid is missing', function () {
+it('identifies the sender by phone number when WhatsApp addresses the chat by LID', function () {
     $owner = TestOwner::create(['name' => 'Test']);
     WuzDevice::factory()->for($owner, 'owner')->create(['token' => 't']);
 
-    $payload = [
-        'type' => 'Message',
-        'Info' => ['Sender' => ['User' => '5511999999999']],
-        'Message' => ['conversation' => 'orphan'],
-    ];
+    app(HandleWebhookCallbackAction::class)->handle('t', messagePayload(['conversation' => 'oi'], [
+        'Chat' => '243808616845420@lid',
+        'Sender' => '243808616845420:12@lid',
+        'AddressingMode' => 'lid',
+        'SenderAlt' => '5511999999999:12@s.whatsapp.net',
+    ]));
 
-    app(HandleWebhookCallbackAction::class)->handle('t', $payload);
+    Event::assertDispatched(MessageReceived::class, fn ($e) =>
+        $e->senderJid === '5511999999999@s.whatsapp.net'
+        && $e->chatJid === '5511999999999@s.whatsapp.net'
+    );
+});
+
+it('keeps the LID when WhatsApp gives no phone number for the sender', function () {
+    $owner = TestOwner::create(['name' => 'Test']);
+    WuzDevice::factory()->for($owner, 'owner')->create(['token' => 't']);
+
+    app(HandleWebhookCallbackAction::class)->handle('t', messagePayload(['conversation' => 'oi'], [
+        'Chat' => '243808616845420@lid',
+        'Sender' => '243808616845420@lid',
+    ]));
+
+    Event::assertDispatched(MessageReceived::class, fn ($e) => $e->senderJid === '243808616845420@lid');
+});
+
+it('drops the device part of the sender, so its digits are only the phone number', function () {
+    $owner = TestOwner::create(['name' => 'Test']);
+    WuzDevice::factory()->for($owner, 'owner')->create(['token' => 't']);
+
+    app(HandleWebhookCallbackAction::class)->handle('t', messagePayload(['conversation' => 'oi'], [
+        'Sender' => '5511999999999.0:12@s.whatsapp.net',
+    ]));
+
+    Event::assertDispatched(MessageReceived::class, fn ($e) => $e->senderJid === '5511999999999@s.whatsapp.net');
+});
+
+it('flags group messages and keeps the group as the chat', function () {
+    $owner = TestOwner::create(['name' => 'Test']);
+    WuzDevice::factory()->for($owner, 'owner')->create(['token' => 't']);
+
+    app(HandleWebhookCallbackAction::class)->handle('t', messagePayload(['conversation' => 'PARAR'], [
+        'Chat' => '120363021234567890@g.us',
+        'IsGroup' => true,
+    ]));
+
+    Event::assertDispatched(MessageReceived::class, fn ($e) =>
+        $e->isGroup === true
+        && $e->chatJid === '120363021234567890@g.us'
+        && $e->senderJid === '5511999999999@s.whatsapp.net'
+    );
+});
+
+it('does not report messages the device itself sent as received', function () {
+    $owner = TestOwner::create(['name' => 'Test']);
+    WuzDevice::factory()->for($owner, 'owner')->create(['token' => 't']);
+
+    app(HandleWebhookCallbackAction::class)->handle('t', messagePayload(['conversation' => 'oi'], ['IsFromMe' => true]));
+
+    Event::assertNotDispatched(MessageReceived::class);
+});
+
+it('does not dispatch MessageReceived when the chat is missing', function () {
+    $owner = TestOwner::create(['name' => 'Test']);
+    WuzDevice::factory()->for($owner, 'owner')->create(['token' => 't']);
+
+    app(HandleWebhookCallbackAction::class)->handle('t', messagePayload(['conversation' => 'orphan'], ['Chat' => '']));
 
     Event::assertNotDispatched(MessageReceived::class);
 });
