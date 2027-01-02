@@ -101,7 +101,8 @@ it('sends a document message', function () {
     $service = new WuzService(apiUrl: 'http://wuz.test', userToken: 'user-token');
     $service->sendMessageDocument('5511999999999', 'base64data', 'file.pdf');
 
-    Http::assertSent(fn ($request) => $request['FileName'] === 'file.pdf');
+    Http::assertSent(fn ($request) => $request['FileName'] === 'file.pdf'
+        && ! array_key_exists('Caption', $request->data()));
 });
 
 it('resolves phone to JID', function () {

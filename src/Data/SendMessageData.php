@@ -14,5 +14,6 @@ class SendMessageData extends Data
         public readonly mixed $media = null,
         public readonly ?array $buttons = null,
         public readonly bool $link_preview = false,
+        public readonly ?string $filename = null,
     ) {}
 }
