@@ -208,6 +208,20 @@ $message = app(SendMessageAction::class)->handle($device, new SendMessageData(
 
 Supported message types: `text`, `image`, `video`, `document`, `button`.
 
+A document can carry a caption and a file name, and arrives as one message:
+
+```php
+app(SendMessageAction::class)->handle($device, new SendMessageData(
+    phone: '5511999999999',
+    type: 'document',
+    caption: 'Here is your report.',
+    media: 'data:application/pdf;base64,' . base64_encode($pdf),
+    filename: 'report.pdf',
+));
+```
+
+Without `filename`, an uploaded file keeps its original name and a base64 string is sent as `document`.
+
 ## Notification Channel
 
 Send WhatsApp messages through Laravel's notification system.

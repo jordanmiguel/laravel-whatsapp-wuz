@@ -164,13 +164,14 @@ class WuzService
         ]);
     }
 
-    public function sendMessageDocument(string $to, string $base64Document, string $filename): array
+    public function sendMessageDocument(string $to, string $base64Document, string $filename, string $caption = ''): array
     {
         return $this->request('post', '/chat/send/document', [
             'Phone' => $to,
             'Document' => $base64Document,
             'FileName' => $filename,
             'Id' => uniqid() . time(),
+            ...($caption === '' ? [] : ['Caption' => $caption]),
         ]);
     }
 

@@ -42,6 +42,7 @@ class SendMessageAction
                 media: $data->media,
                 buttons: $data->buttons,
                 link_preview: $data->link_preview,
+                filename: $data->filename,
             );
         }
 
@@ -82,9 +83,10 @@ class SendMessageAction
                 $wuz->sendMessageDocument(
                     $phone,
                     $this->encodeMedia($data->media),
-                    $this->documentName($data->media),
+                    $this->documentName($data),
+                    $data->caption ?? '',
                 ),
-                $this->documentName($data->media),
+                $this->documentName($data),
             ],
             'button' => [
                 $wuz->sendMessageButton($phone, $data->message, $data->buttons ?? []),
@@ -93,8 +95,14 @@ class SendMessageAction
         };
     }
 
-    private function documentName(mixed $media): string
+    private function documentName(SendMessageData $data): string
     {
+        if ($data->filename !== null) {
+            return $data->filename;
+        }
+
+        $media = $data->media;
+
         return is_object($media) && method_exists($media, 'getClientOriginalName')
             ? $media->getClientOriginalName()
             : 'document';

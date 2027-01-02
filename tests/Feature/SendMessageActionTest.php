@@ -230,3 +230,35 @@ it('sends normally when WUZ_DEBUG is disabled', function () {
     expect($message)->toBeArray();
     Event::assertDispatched(MessageSent::class);
 });
+
+it('sends a document with its caption and file name in one message', function (array $debug, string $phone) {
+    config($debug);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        '*/user/lid/*' => Http::response(['data' => ['jid' => '5511@s.whatsapp.net', 'lid' => 'lid123']], 200),
+        '*/chat/send/document' => Http::response(['data' => ['sent' => true, 'id' => 'doc-1']], 200),
+    ]);
+
+    $device = WuzDevice::factory()->for(TestOwner::create(['name' => 'Test']), 'owner')->connected()->create();
+
+    app(SendMessageAction::class)->handle($device, new SendMessageData(
+        phone: '551199999999',
+        type: 'document',
+        caption: 'Here is your report.',
+        media: 'data:application/pdf;base64,AAA',
+        filename: 'report.pdf',
+    ));
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), "/user/lid/{$phone}"));
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/chat/send/document')
+        && $request['Caption'] === 'Here is your report.'
+        && $request['FileName'] === 'report.pdf'
+        && $request['Document'] === 'data:application/pdf;base64,AAA');
+    Http::assertSentCount(2);
+
+    Event::assertDispatched(MessageSent::class, fn (MessageSent $e) => $e->type === 'document' && $e->content === 'report.pdf');
+})->with([
+    'normally' => [[], '551199999999'],
+    'redirected by WUZ_DEBUG_TO' => [['wuz.debug.enabled' => true, 'wuz.debug.to' => '552188888888'], '552188888888'],
+]);
